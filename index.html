@@ -266,6 +266,14 @@ brushImg.src = 'brush.png';
 const waterImg = new Image();
 waterImg.src = 'water.png';
 
+// Бабушка
+const grandmaImg1 = new Image();
+grandmaImg1.src = 'grandma1.png';
+
+const grandmaImg2 = new Image();
+grandmaImg2.src = 'grandma2.png';
+
+
 // Аудиофайлы
 const voiceAudio = new Audio('startDialog.mp3');
 const bgMusic = new Audio('sound.mp3');
@@ -358,6 +366,8 @@ const GAME_SPEED = 3.2;
 let items = [];
 let obstacles = [];
 let particles = [];
+let grandma = null;
+let grandmaTimer = 0;
 
 function spawnItem() {
     items.push({
@@ -450,6 +460,8 @@ function startGame() {
     items = [];
     obstacles = [];
     particles = [];
+    grandma = null;
+    grandmaTimer = 0;
     player.y = player.groundY;
     player.vy = 0;
     player.isJumping = false;
@@ -518,6 +530,30 @@ function update(time) {
             spawnObstacle();
             spawnTimerObstacle = 0;
         }
+        // Бабушка раз в 30 секунд (30000 мс)
+        grandmaTimer += dt || 16;
+        if (grandmaTimer >= 10000) {
+            grandmaTimer = 0;
+            grandma = {
+                x: canvas.width + 40,
+                height: 140,
+                frame: 0,
+                animTimer: 0
+            };
+        }
+
+        if (grandma) {
+            grandma.x -= BUSH_SPEED;
+            grandma.animTimer += dt || 16;
+            if (grandma.animTimer > 280) {
+                grandma.frame = grandma.frame === 0 ? 1 : 0;
+                grandma.animTimer = 0;
+            }
+            if (grandma.x < -200) {
+                grandma = null;
+            }
+        }
+
 
         // Предметы
         for (let i = items.length - 1; i >= 0; i--) {
@@ -633,6 +669,19 @@ function draw() {
         ctx.fillRect(x, roadTopY + 18, 28, 8);
         ctx.fillRect(x + 25, roadTopY + 38, 20, 6);
     }
+
+    // 5.5 Бабушка у дороги
+    if (grandma) {
+        const gImg = grandma.frame === 0 ? grandmaImg1 : grandmaImg2;
+        if (gImg.complete && gImg.naturalWidth > 0) {
+            const gRatio = gImg.naturalWidth / gImg.naturalHeight;
+            const gH = grandma.height;
+            const gW = gH * gRatio;
+            const gY = player.groundY + player.height - gH - 6;
+            ctx.drawImage(gImg, grandma.x, gY, gW, gH);
+        }
+    }
+
 
     // 6. Препятствия
     obstacles.forEach(obs => {
