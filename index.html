@@ -673,16 +673,21 @@ function draw() {
         ctx.globalAlpha = 1.0;
     });
 
-    // 9. Персонаж
+        // 9. Персонаж
     let currentImg = player.isJumping ? images.jump : (player.frame === 0 ? images.run1 : images.run2);
     if (currentImg.complete && currentImg.naturalWidth > 0) {
-        ctx.drawImage(currentImg, player.x, player.y, player.width, player.height);
+        const ratio = currentImg.naturalWidth / currentImg.naturalHeight;
+        const drawH = player.height;
+        const drawW = drawH * ratio;
+        player.width = drawW; // обновляем ширину для хитбокса
+        ctx.drawImage(currentImg, player.x, player.y, drawW, drawH);
     } else {
         ctx.fillStyle = '#FF3344';
         ctx.beginPath();
         ctx.arc(player.x + player.width / 2, player.y + player.height / 2, player.width / 2, 0, Math.PI * 2);
         ctx.fill();
     }
+
 }
 
 requestAnimationFrame(update);
