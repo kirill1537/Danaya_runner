@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Леди Баг: Супер-Раннер!</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #111;
+            font-family: 'Arial Rounded MT Bold', 'Comic Sans MS', sans-serif;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 500px;
+            margin: 0 auto;
+            background: #87CEEB;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Диалоговое окно в начале */
+        #intro-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 50px;
+            z-index: 10;
+        }
+        .dialog-box {
+            background: white;
+            border: 6px solid #ff3344;
+            border-radius: 24px;
+            width: 90%;
+            padding: 16px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            position: relative;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin-bottom: 20px;
+        }
+        .avatar-container {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: 4px solid #ff3344;
+            background: #fff;
+            overflow: hidden;
+            flex-shrink: 0;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .avatar-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .speech-bubble {
+            margin-left: 12px;
+            background: #FFF0F2;
+            border-radius: 16px;
+            padding: 12px;
+            font-size: 16px;
+            line-height: 1.4;
+            color: #333;
+            font-weight: bold;
+            position: relative;
+        }
+        .speech-bubble::before {
+            content: '';
+            position: absolute;
+            left: -10px;
+            top: 30px;
+            border-top: 10px solid transparent;
+            border-bottom: 10px solid transparent;
+            border-right: 10px solid #FFF0F2;
+        }
+        .btn-start {
+            background: linear-gradient(180deg, #FF4B5C, #D61C2E);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            font-size: 22px;
+            font-weight: bold;
+            padding: 14px 40px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #9E0B1A, 0 10px 15px rgba(0,0,0,0.4);
+            transition: transform 0.1s;
+            animation: pulse 1.5s infinite;
+        }
+        .btn-start:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #9E0B1A, 0 4px 8px rgba(0,0,0,0.4);
+        }
+        .btn-voice {
+            background: linear-gradient(180deg, #4B9EFF, #1C6ED6);
+            box-shadow: 0 6px 0 #0B3E9E, 0 10px 15px rgba(0,0,0,0.4);
+            margin-bottom: 14px;
+            animation: none;
+        }
+        .btn-voice:active {
+            box-shadow: 0 2px 0 #0B3E9E, 0 4px 8px rgba(0,0,0,0.4);
+        }
+
+        /* Верхний UI игры */
+        #ui-bar {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 5;
+            pointer-events: none;
+        }
+        .score-badge {
+            background: rgba(255, 255, 255, 0.9);
+            border: 3px solid #ff3344;
+            border-radius: 20px;
+            padding: 6px 16px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #d61c2e;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .heart-icon {
+            font-size: 24px;
+            margin-right: 6px;
+            animation: beat 0.8s infinite alternate;
+        }
+        #mute-btn {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.9);
+            border: 3px solid #ff3344;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+        @keyframes beat {
+            from { transform: scale(1); }
+            to { transform: scale(1.2); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Интерфейс -->
+    <div id="ui-bar">
+        <div class="score-badge">
+            <span class="heart-icon">❤️</span>
+            <span id="score-val">0</span>
+        </div>
+        <button id="mute-btn" onclick="toggleMute()">🔊</button>
+    </div>
+
+    <!-- Диалог в начале -->
+    <div id="intro-screen">
+        <div class="dialog-box">
+            <div class="avatar-container">
+                <img src="ladybug.png" onerror="this.src='run1.png'" alt="Леди Баг">
+            </div>
+            <div class="speech-bubble">
+                Привет! Париж в опасности! Помоги мне собрать все волшебные сердечки! Нажимай на экран, чтобы прыгать!
+            </div>
+        </div>
+        <button class="btn-start btn-voice" onclick="playVoice()">🔊 Послушать</button>
+        <button class="btn-start" onclick="startGame()">ВПЕРЁД! 🚀</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreVal = document.getElementById('score-val');
+const introScreen = document.getElementById('intro-screen');
+
+function resize() {
+    const container = document.getElementById('game-container');
+    canvas.width = container.clientWidth;
+    canvas.height = container.clientHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Загрузка ресурсов (обновлённые имена)
+const images = {
+    sky: new Image(),
+    clouds: new Image(),
+    houses: new Image(),
+    bushes: new Image(),
+    run1: new Image(),
+    run2: new Image(),
+    jump: new Image()
+};
+
+images.sky.src = 'back2.jpg';
+images.clouds.src = 'cloud.png';
+images.houses.src = 'house2.png';
+images.bushes.src = 'forest2.png';
+images.run1.src = 'run1.png';
+images.run2.src = 'run2.png';
+images.jump.src = 'jump.png';
+
+// Аудиофайлы
+const voiceAudio = new Audio('startDialog.mp3');
+const bgMusic = new Audio('sound.mp3');
+bgMusic.loop = true;
+bgMusic.volume = 0.35;
+let isMuted = false;
+
+function playVoice() {
+    if (isMuted) return;
+    voiceAudio.currentTime = 0;
+    voiceAudio.play().catch(e => console.log('Не удалось запустить голос:', e));
+}
+
+function toggleMute() {
+    isMuted = !isMuted;
+    const btn = document.getElementById('mute-btn');
+    btn.textContent = isMuted ? '🔇' : '🔊';
+    bgMusic.muted = isMuted;
+    voiceAudio.muted = isMuted;
+}
+
+let isGameRunning = false;
+let score = 0;
+
+// Звуковые эффекты
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(type) {
+    if (isMuted) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    
+    if (type === 'jump') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(250, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(700, audioCtx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.15);
+    } else if (type === 'coin') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.08);
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.16);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.3);
+    } else if (type === 'bump') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+        osc.frequency.linearRampToValueAtTime(80, audioCtx.currentTime + 0.2);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.2);
+    }
+}
+
+// Параметры персонажа
+const player = {
+    x: 60,
+    y: 0,
+    width: 115,
+    height: 115,
+    vy: 0,
+    gravity: 0.6,
+    jumpPower: -13.5,
+    isJumping: false,
+    groundY: 0,
+    frame: 0,
+    animTimer: 0
+};
+
+// Параллакс-координаты
+let cloudsX = 0;
+let housesX = 0;
+let bushesX = 0;
+
+const CLOUD_SPEED = 0.4;
+const HOUSE_SPEED = 1.6;
+const BUSH_SPEED = 2.8;
+const GAME_SPEED = 3.2;
+
+let items = [];
+let obstacles = [];
+let particles = [];
+
+function spawnItem() {
+    items.push({
+        x: canvas.width + 50,
+        y: player.groundY - 50 - Math.random() * 80,
+        radius: 18,
+        type: Math.random() > 0.4 ? 'heart' : 'star',
+        angle: 0
+    });
+}
+
+function spawnObstacle() {
+    const types = ['box', 'puddle', 'cone'];
+    const chosen = types[Math.floor(Math.random() * types.length)];
+    const h = chosen === 'puddle' ? 14 : 38;
+    const w = chosen === 'puddle' ? 46 : 36;
+    obstacles.push({
+        x: canvas.width + 50,
+        y: player.groundY + player.height - h - 6, // Ровно на дороге
+        width: w,
+        height: h,
+        type: chosen,
+        hit: false
+    });
+}
+
+function createBurst(x, y, color) {
+    for (let i = 0; i < 12; i++) {
+        particles.push({
+            x: x,
+            y: y,
+            vx: (Math.random() - 0.5) * 6,
+            vy: (Math.random() - 0.5) * 6 - 2,
+            size: Math.random() * 6 + 4,
+            color: color,
+            alpha: 1
+        });
+    }
+}
+
+function jump() {
+    if (!player.isJumping && isGameRunning) {
+        player.vy = player.jumpPower;
+        player.isJumping = true;
+        playSound('jump');
+        createBurst(player.x + player.width / 2, player.groundY + player.height, '#FFF');
+    }
+}
+
+window.addEventListener('touchstart', (e) => {
+    if (isGameRunning && e.target.id !== 'mute-btn') {
+        e.preventDefault();
+        jump();
+    }
+}, { passive: false });
+
+window.addEventListener('mousedown', (e) => {
+    if (isGameRunning && e.target.id !== 'mute-btn') jump();
+});
+
+function startGame() {
+    introScreen.style.display = 'none';
+    isGameRunning = true;
+    score = 0;
+    scoreVal.textContent = score;
+    items = [];
+    obstacles = [];
+    particles = [];
+    player.y = player.groundY;
+    player.vy = 0;
+    player.isJumping = false;
+
+    voiceAudio.pause();
+    voiceAudio.currentTime = 0;
+    if (!isMuted) {
+        bgMusic.currentTime = 0;
+        bgMusic.play().catch(e => console.log('Не удалось запустить фон:', e));
+    }
+
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+let lastTime = 0;
+let spawnTimerItem = 0;
+let spawnTimerObstacle = 0;
+
+function update(time) {
+    if (!lastTime) lastTime = time;
+    const dt = time - lastTime;
+    lastTime = time;
+
+    player.groundY = canvas.height * 0.80;
+
+    if (isGameRunning) {
+        // Движение параллакс-слоёв
+        cloudsX -= CLOUD_SPEED;
+        if (cloudsX <= -canvas.width) cloudsX = 0;
+
+        housesX -= HOUSE_SPEED;
+        bushesX -= BUSH_SPEED;
+
+        // Физика игрока
+        player.vy += player.gravity;
+        player.y += player.vy;
+
+        if (player.y >= player.groundY) {
+            player.y = player.groundY;
+            player.vy = 0;
+            if (player.isJumping) {
+                player.isJumping = false;
+                createBurst(player.x + player.width / 2, player.groundY + player.height, '#FFCC00');
+            }
+        }
+
+        // Анимация бега
+        player.animTimer += dt || 16;
+        if (player.animTimer > 120) {
+            player.frame = player.frame === 0 ? 1 : 0;
+            player.animTimer = 0;
+        }
+
+        // Спавн
+        spawnTimerItem += dt || 16;
+        if (spawnTimerItem > 1400) {
+            spawnItem();
+            spawnTimerItem = 0;
+        }
+
+        spawnTimerObstacle += dt || 16;
+        if (spawnTimerObstacle > 2500) {
+            spawnObstacle();
+            spawnTimerObstacle = 0;
+        }
+
+        // Предметы
+        for (let i = items.length - 1; i >= 0; i--) {
+            const item = items[i];
+            item.x -= GAME_SPEED;
+            item.angle += 0.05;
+
+            const px = player.x + player.width / 2;
+            const py = player.y + player.height / 2;
+            const dist = Math.hypot(item.x - px, item.y - py);
+
+            if (dist < player.width / 2 + item.radius) {
+                playSound('coin');
+                score++;
+                scoreVal.textContent = score;
+                createBurst(item.x, item.y, item.type === 'heart' ? '#FF3366' : '#FFD700');
+                items.splice(i, 1);
+                continue;
+            }
+
+            if (item.x < -50) items.splice(i, 1);
+        }
+
+        // Препятствия
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            const obs = obstacles[i];
+            obs.x -= GAME_SPEED;
+
+            const px = player.x + player.width / 2;
+            const py = player.y + player.height / 2;
+            if (!obs.hit &&
+                px + player.width / 4 > obs.x &&
+                px - player.width / 4 < obs.x + obs.width &&
+                py + player.height / 2 > obs.y) {
+                obs.hit = true;
+                playSound('bump');
+                createBurst(obs.x + obs.width / 2, obs.y, '#FF5500');
+                player.vy = -6;
+                player.isJumping = true;
+            }
+
+            if (obs.x < -100) obstacles.splice(i, 1);
+        }
+
+        // Частицы
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.alpha -= 0.03;
+            if (p.alpha <= 0) particles.splice(i, 1);
+        }
+    }
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 1. Небо и Эйфелева башня (статичный задник)
+    if (images.sky.complete && images.sky.naturalWidth > 0) {
+        ctx.drawImage(images.sky, 0, 0, canvas.width, canvas.height);
+    } else {
+        ctx.fillStyle = '#87CEEB';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // 2. Облака
+    if (images.clouds.complete && images.clouds.naturalWidth > 0) {
+        ctx.drawImage(images.clouds, cloudsX, 30, canvas.width, canvas.height * 0.45);
+        ctx.drawImage(images.clouds, cloudsX + canvas.width, 30, canvas.width, canvas.height * 0.45);
+    }
+
+    // 3. Парижские дома (с сохранением пропорций)
+    if (images.houses.complete && images.houses.naturalWidth > 0) {
+        const housesH = canvas.height * 0.60;
+        const housesW = housesH * (images.houses.naturalWidth / images.houses.naturalHeight);
+        const housesY = player.groundY + player.height - housesH + (housesH * 0.23);
+
+        const drawX = housesX % housesW;
+        for (let x = drawX; x < canvas.width; x += housesW) {
+            ctx.drawImage(images.houses, x, housesY, housesW, housesH);
+        }
+    }
+
+    // 4. Кусты и деревья (увеличены до 0.48 + сохранение пропорций)
+    if (images.bushes.complete && images.bushes.naturalWidth > 0) {
+        const bushesH = canvas.height * 0.48;
+        const bushesW = bushesH * (images.bushes.naturalWidth / images.bushes.naturalHeight);
+        const bushesY = player.groundY + player.height - bushesH + (bushesH * 0.22);
+
+        const drawX = bushesX % bushesW;
+        for (let x = drawX; x < canvas.width; x += bushesW) {
+            ctx.drawImage(images.bushes, x, bushesY, bushesW, bushesH);
+        }
+    }
+
+    // 5. Дорога с движущейся брусчаткой
+    const roadTopY = player.groundY + player.height - 10;
+    ctx.fillStyle = '#D2B48C';
+    ctx.fillRect(0, roadTopY, canvas.width, canvas.height - roadTopY);
+    ctx.fillStyle = '#8B4513';
+    ctx.fillRect(0, roadTopY, canvas.width, 6);
+
+    // Простой бегущий пунктир/камешки на дороге
+    ctx.fillStyle = '#B8956A';
+    const tileW = 60;
+    const offset = (bushesX * 1.15) % tileW;
+    for (let x = offset; x < canvas.width + tileW; x += tileW) {
+        ctx.fillRect(x, roadTopY + 18, 28, 8);
+        ctx.fillRect(x + 25, roadTopY + 38, 20, 6);
+    }
+
+    // 6. Препятствия
+    obstacles.forEach(obs => {
+        if (obs.type === 'box') {
+            ctx.fillStyle = '#CD853F';
+            ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+            ctx.beginPath();
+            ctx.moveTo(obs.x, obs.y); ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+            ctx.moveTo(obs.x + obs.width, obs.y); ctx.lineTo(obs.x, obs.y + obs.height);
+            ctx.stroke();
+        } else if (obs.type === 'puddle') {
+            ctx.fillStyle = 'rgba(70, 130, 180, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(obs.x + obs.width / 2, obs.y + obs.height / 2, obs.width / 2, obs.height / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#FF4500';
+            ctx.beginPath();
+            ctx.moveTo(obs.x, obs.y + obs.height);
+            ctx.lineTo(obs.x + obs.width / 2, obs.y);
+            ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+            ctx.closePath();
+            ctx.fill();
+        }
+    });
+
+    // 7. Предметы
+    items.forEach(item => {
+        ctx.save();
+        ctx.translate(item.x, item.y);
+        ctx.rotate(item.angle);
+        if (item.type === 'heart') {
+            ctx.fillStyle = '#FF3366';
+            ctx.beginPath();
+            ctx.moveTo(0, 5);
+            ctx.bezierCurveTo(-15, -15, -25, 5, 0, 18);
+            ctx.bezierCurveTo(25, 5, 15, -15, 0, 5);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#FFD700';
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * 16, Math.sin((18 + i * 72) * Math.PI / 180) * 16);
+                ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * 7, Math.sin((54 + i * 72) * Math.PI / 180) * 7);
+            }
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+    });
+
+    // 8. Частицы
+    particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+    });
+
+    // 9. Персонаж
+    let currentImg = player.isJumping ? images.jump : (player.frame === 0 ? images.run1 : images.run2);
+    if (currentImg.complete && currentImg.naturalWidth > 0) {
+        ctx.drawImage(currentImg, player.x, player.y, player.width, player.height);
+    } else {
+        ctx.fillStyle = '#FF3344';
+        ctx.beginPath();
+        ctx.arc(player.x + player.width / 2, player.y + player.height / 2, player.width / 2, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+requestAnimationFrame(update);
+</script>
+
+</body>
+</html>
