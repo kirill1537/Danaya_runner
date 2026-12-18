@@ -48,7 +48,7 @@
             flex-direction: column;
             justify-content: flex-end;
             align-items: center;
-            padding-bottom: 50px;
+            padding-bottom: calc(20px + end(safe-area-inset-bottom));
             z-index: 10;
         }
         .dialog-box {
@@ -429,6 +429,9 @@ function update(time) {
     lastTime = time;
 
     player.groundY = canvas.height * 0.80;
+    if (!isGameRunning) {
+        player.y = player.groundY;
+    }
 
     if (isGameRunning) {
         // Движение параллакс-слоёв
