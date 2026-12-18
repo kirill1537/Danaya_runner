@@ -387,9 +387,16 @@ function spawnObstacle() {
 
     const groundLevel = player.groundY + player.height;
 
+        let offsetY = -2; // для клумбы (box)
+    if (type === 'puddle') {
+        offsetY = 8;  // для лужи
+    } else if (type === 'cone') {
+        offsetY = 10; // для барьера (увеличь или уменьши, чтобы подогнать точнее)
+    }
+
     obstacles.push({
         x: W + 20,
-        y: groundLevel - height + (type === 'puddle' ? 8 : -2),
+        y: groundLevel - height + offsetY,
         width: width,
         height: height,
         type: type
