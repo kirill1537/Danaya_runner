@@ -221,15 +221,23 @@ const ctx = canvas.getContext('2d');
 const scoreVal = document.getElementById('score-val');
 const introScreen = document.getElementById('intro-screen');
 
+// Логические размеры экрана (для чёткости на Retina/HiDPI)
+let W = 0;
+let H = 0;
+
 function resize() {
     const container = document.getElementById('game-container');
-    canvas.width = container.clientWidth;
-    canvas.height = container.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    W = container.clientWidth;
+    H = container.clientHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 resize();
 window.addEventListener('resize', resize);
 
-// Загрузка ресурсов (обновлённые имена)
+// Загрузка ресурсов
 const images = {
     sky: new Image(),
     clouds: new Image(),
@@ -248,15 +256,15 @@ images.run1.src = 'run1.png';
 images.run2.src = 'run2.png';
 images.jump.src = 'jump.png';
 
-// Новые препятствия
-        const barierImg = new Image();
-        barierImg.src = 'barier.png';
+// Препятствия
+const barierImg = new Image();
+barierImg.src = 'barier.png';
 
-        const brushImg = new Image();
-        brushImg.src = 'brush.png';
+const brushImg = new Image();
+brushImg.src = 'brush.png';
 
-        const waterImg = new Image();
-        waterImg.src = 'water.png';
+const waterImg = new Image();
+waterImg.src = 'water.png';
 
 // Аудиофайлы
 const voiceAudio = new Audio('startDialog.mp3');
@@ -353,7 +361,7 @@ let particles = [];
 
 function spawnItem() {
     items.push({
-        x: canvas.width + 50,
+        x: W + 50,
         y: player.groundY - 50 - Math.random() * 80,
         radius: 18,
         type: Math.random() > 0.4 ? 'heart' : 'star',
@@ -367,15 +375,12 @@ function spawnObstacle() {
     let width, height;
 
     if (type === 'box') {
-        // Клумба brush.png
         width = 84;
         height = 76;
     } else if (type === 'puddle') {
-        // Лужа water.png
         width = 105;
         height = 38;
     } else {
-        // Барьер barier.png
         width = 66;
         height = 92;
     }
@@ -383,14 +388,13 @@ function spawnObstacle() {
     const groundLevel = player.groundY + player.height;
 
     obstacles.push({
-        x: canvas.width + 20,
+        x: W + 20,
         y: groundLevel - height + (type === 'puddle' ? 8 : -2),
         width: width,
         height: height,
         type: type
     });
 }
-
 
 function createBurst(x, y, color) {
     for (let i = 0; i < 12; i++) {
@@ -408,7 +412,6 @@ function createBurst(x, y, color) {
 
 function jump() {
     if (isGameRunning && player.jumpCount < player.maxJumps) {
-        // Второй прыжок делаем чуть мягче (или оставь просто player.jumpPower)
         player.vy = player.jumpCount === 0 ? player.jumpPower : player.jumpPower * 0.9;
         player.isJumping = true;
         player.jumpCount++;
@@ -420,7 +423,6 @@ function jump() {
         );
     }
 }
-
 
 window.addEventListener('touchstart', (e) => {
     if (isGameRunning && e.target.id !== 'mute-btn') {
@@ -444,11 +446,7 @@ function startGame() {
     player.y = player.groundY;
     player.vy = 0;
     player.isJumping = false;
-    player.y = player.groundY;
-    player.vy = 0;
-    player.isJumping = false;
-    player.jumpCount = 0; // <--- добавь эту строчку
-
+    player.jumpCount = 0;
 
     voiceAudio.pause();
     voiceAudio.currentTime = 0;
@@ -469,13 +467,13 @@ function update(time) {
     const dt = time - lastTime;
     lastTime = time;
 
-    player.groundY = canvas.height * 0.80;
+    player.groundY = H * 0.80;
     if (!isGameRunning) player.y = player.groundY;
 
     if (isGameRunning) {
         // Движение параллакс-слоёв
         cloudsX -= CLOUD_SPEED;
-        if (cloudsX <= -canvas.width) cloudsX = 0;
+        if (cloudsX <= -W) cloudsX = 0;
 
         housesX -= HOUSE_SPEED;
         bushesX -= BUSH_SPEED;
@@ -484,16 +482,15 @@ function update(time) {
         player.vy += player.gravity;
         player.y += player.vy;
 
-                if (player.y >= player.groundY) {
+        if (player.y >= player.groundY) {
             player.y = player.groundY;
             player.vy = 0;
-            player.jumpCount = 0; // <--- добавь эту строчку
+            player.jumpCount = 0;
             if (player.isJumping) {
                 player.isJumping = false;
                 createBurst(player.x + player.width / 2, player.groundY + player.height, '#FFCC00');
             }
         }
-
 
         // Анимация бега
         player.animTimer += dt || 16;
@@ -573,42 +570,44 @@ function update(time) {
 }
 
 function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     // 1. Небо и Эйфелева башня (статичный задник)
     if (images.sky.complete && images.sky.naturalWidth > 0) {
-        ctx.drawImage(images.sky, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(images.sky, 0, 0, W, H);
     } else {
         ctx.fillStyle = '#87CEEB';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, W, H);
     }
 
     // 2. Облака
     if (images.clouds.complete && images.clouds.naturalWidth > 0) {
-        ctx.drawImage(images.clouds, cloudsX, 30, canvas.width, canvas.height * 0.45);
-        ctx.drawImage(images.clouds, cloudsX + canvas.width, 30, canvas.width, canvas.height * 0.45);
+        ctx.drawImage(images.clouds, cloudsX, 30, W, H * 0.45);
+        ctx.drawImage(images.clouds, cloudsX + W, 30, W, H * 0.45);
     }
 
-    // 3. Парижские дома (с сохранением пропорций)
+    // 3. Парижские дома
     if (images.houses.complete && images.houses.naturalWidth > 0) {
-        const housesH = canvas.height * 0.90;
+        const housesH = H * 0.90;
         const housesW = housesH * (images.houses.naturalWidth / images.houses.naturalHeight);
         const housesY = player.groundY + player.height - housesH;
 
         const drawX = housesX % housesW;
-        for (let x = drawX; x < canvas.width; x += housesW) {
+        for (let x = drawX; x < W; x += housesW) {
             ctx.drawImage(images.houses, x, housesY, housesW, housesH);
         }
     }
 
-    // 4. Кусты и деревья (увеличены до 0.48 + сохранение пропорций)
+    // 4. Кусты и деревья
     if (images.bushes.complete && images.bushes.naturalWidth > 0) {
-        const bushesH = canvas.height * 0.68;
+        const bushesH = H * 0.68;
         const bushesW = bushesH * (images.bushes.naturalWidth / images.bushes.naturalHeight);
         const bushesY = player.groundY + player.height - bushesH;
 
         const drawX = bushesX % bushesW;
-        for (let x = drawX; x < canvas.width; x += bushesW) {
+        for (let x = drawX; x < W; x += bushesW) {
             ctx.drawImage(images.bushes, x, bushesY, bushesW, bushesH);
         }
     }
@@ -616,34 +615,28 @@ function draw() {
     // 5. Дорога с движущейся брусчаткой
     const roadTopY = player.groundY + player.height - 10;
     ctx.fillStyle = '#D2B48C';
-    ctx.fillRect(0, roadTopY, canvas.width, canvas.height - roadTopY);
+    ctx.fillRect(0, roadTopY, W, H - roadTopY);
     ctx.fillStyle = '#8B4513';
-    ctx.fillRect(0, roadTopY, canvas.width, 6);
+    ctx.fillRect(0, roadTopY, W, 6);
 
-    // Простой бегущий пунктир/камешки на дороге
     ctx.fillStyle = '#B8956A';
     const tileW = 60;
     const offset = (bushesX * 1.15) % tileW;
-    for (let x = offset; x < canvas.width + tileW; x += tileW) {
+    for (let x = offset; x < W + tileW; x += tileW) {
         ctx.fillRect(x, roadTopY + 18, 28, 8);
         ctx.fillRect(x + 25, roadTopY + 38, 20, 6);
     }
 
     // 6. Препятствия
-
-
     obstacles.forEach(obs => {
         if (obs.type === 'box') {
             ctx.drawImage(brushImg, obs.x, obs.y, obs.width, obs.height);
         } else if (obs.type === 'puddle') {
-            // Лужу делаем чуть ниже и прижимаем к земле
             ctx.drawImage(waterImg, obs.x, obs.y, obs.width, obs.height);
         } else {
             ctx.drawImage(barierImg, obs.x, obs.y, obs.width, obs.height);
         }
     });
-
-
 
     // 7. Предметы
     items.forEach(item => {
