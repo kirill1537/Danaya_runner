@@ -593,7 +593,7 @@ function draw() {
     if (images.houses.complete && images.houses.naturalWidth > 0) {
         const housesH = canvas.height * 0.90;
         const housesW = housesH * (images.houses.naturalWidth / images.houses.naturalHeight);
-        const housesY = player.groundY + player.height - housesH + (housesH * 0.23);
+        const housesY = player.groundY + player.height - housesH;
 
         const drawX = housesX % housesW;
         for (let x = drawX; x < canvas.width; x += housesW) {
@@ -605,7 +605,7 @@ function draw() {
     if (images.bushes.complete && images.bushes.naturalWidth > 0) {
         const bushesH = canvas.height * 0.68;
         const bushesW = bushesH * (images.bushes.naturalWidth / images.bushes.naturalHeight);
-        const bushesY = player.groundY + player.height - bushesH + (bushesH * 0.22);
+        const bushesY = player.groundY + player.height - bushesH;
 
         const drawX = bushesX % bushesW;
         for (let x = drawX; x < canvas.width; x += bushesW) {
